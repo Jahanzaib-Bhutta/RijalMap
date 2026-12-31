@@ -1,9 +1,27 @@
-"""Database settings. Secrets live in a .env file (never in code, never committed)."""
+"""Database settings. Secrets live in a .env file (never in code, never committed).
+
+The .env file is looked for in the current folder first, then walking up from this
+file's folder to the repository root. That way the app finds the same .env whether
+it is started from the repo root, from src/, or from somewhere else entirely —
+restarting VS Code or opening a fresh terminal cannot lose it.
+"""
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
+
+def _load_env() -> None:
+    load_dotenv()  # .env in/above the current working directory, if any
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / ".env"
+        if candidate.is_file():
+            # override=False: real environment variables and a cwd .env win.
+            load_dotenv(candidate, override=False)
+            return
+
+
+_load_env()
 
 
 def database_url() -> str:

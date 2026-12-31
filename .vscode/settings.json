@@ -1,0 +1,21 @@
+{
+  // RijalMap workspace settings: make every new VS Code terminal just work.
+  // The package lives in src/, so editors and terminals get it on the path
+  // automatically — no PYTHONPATH to re-export after a restart.
+  // (Running `pip install -e .` once in the venv does the same for Python itself.)
+  "python.envFile": "${workspaceFolder}/.env",
+  "python.analysis.extraPaths": ["src"],
+  "terminal.integrated.env.windows": {
+    "PYTHONPATH": "${workspaceFolder}\\src"
+  },
+  "terminal.integrated.env.linux": {
+    "PYTHONPATH": "${workspaceFolder}/src"
+  },
+  "terminal.integrated.env.osx": {
+    "PYTHONPATH": "${workspaceFolder}/src"
+  },
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.pytest_cache": true
+  }
+}

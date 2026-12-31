@@ -23,19 +23,32 @@ The full requirements are in [docs/SRS.md](docs/SRS.md).
 | amber dashed | not recorded in the dictionary (needs checking, not "false")    |
 | grey dotted  | a narrator ID is not in the dictionary                          |
 
-## Setup (Windows cmd, from the inner `rijalmap` folder, venv active)
+## Setup (once, from the repository root — the folder containing `src/` and this README)
+
+Activate your venv, then:
 
 1. `pip install -r requirements.txt`
-2. Copy `.env.example` to `.env` and fill DB_USER, DB_PASSWORD, DB_HOST, DB_PORT, DB_NAME (use a NEW database, e.g. `rijalmap_db_v2`).
-3. `set PYTHONPATH=src`
+2. `pip install -e .` — editable install. This is the step that makes `rijalmap`
+   importable in every fresh terminal, so there is no `PYTHONPATH` to set or
+   re-export after restarting VS Code, in any shell.
+3. Copy `.env.example` to `.env` **in the repository root** and fill DB_USER,
+   DB_PASSWORD, DB_HOST, DB_PORT, DB_NAME (use a NEW database, e.g. `rijalmap_db_v2`).
+   The app also finds this root `.env` when started from another folder.
 4. Import (drops and recreates the tables, takes a few minutes):
-   `python -m rijalmap.importer.load data\raw\all_rawis.csv data\raw\all_hadiths_clean.csv`
-   (use your real CSV paths; narrators file first, hadith file second). It writes `data\import_report.txt`.
+   `python -m rijalmap.importer.load data/raw/all_rawis.csv data/raw/all_hadiths_clean.csv`
+   (use your real CSV paths; narrators file first, hadith file second). It writes `data/import_report.txt`.
+
+> Shell note: if you skip step 2, `PYTHONPATH` must be set per terminal, and the
+> syntax differs — Git Bash: `export PYTHONPATH=src`, PowerShell:
+> `$env:PYTHONPATH = "src"`, cmd: `set PYTHONPATH=src`. Step 2 avoids all of that.
+> The committed `.vscode/` settings also put `src/` on the path for VS Code
+> terminals and provide an F5 launch config ("RijalMap server").
 
 ## Run
 
+From the repository root, venv active:
+
 ```
-set PYTHONPATH=src
 python -m uvicorn rijalmap.api:app --reload
 ```
 

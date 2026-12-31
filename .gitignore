@@ -6,3 +6,5 @@ __pycache__/
 .pytest_cache/
 # Kaggle files are large; download them yourself (see README)
 data/raw/*.csv
+
+*.egg-info/

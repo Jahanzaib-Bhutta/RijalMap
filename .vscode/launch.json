@@ -1,0 +1,20 @@
+{
+  // Press F5 (or Run > Start Debugging) to start RijalMap.
+  // cwd is pinned to the repo root so the root .env is always the one loaded.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "RijalMap server",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["rijalmap.api:app", "--reload"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}/src"
+      },
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}
