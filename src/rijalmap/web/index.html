@@ -9,42 +9,102 @@
 <body>
 <header class="top">
   <div class="brand">RijalMap</div>
-  <form id="number-form" class="row" autocomplete="off">
-    <label class="sr-only" for="source">Book</label>
-    <select id="source"></select>
-    <label class="sr-only" for="number">Hadith number</label>
-    <input id="number" inputmode="numeric" placeholder="Hadith no." size="8" required>
-    <button type="submit" class="primary">Show graph</button>
-  </form>
-  <form id="search-form" class="row search" autocomplete="off">
-    <label class="sr-only" for="q">Search the hadith text</label>
-    <input id="q" type="search" placeholder="Search the hadith text (English or Arabic)" minlength="3" required>
-    <button type="submit">Search</button>
-  </form>
+  <nav class="tabs" role="tablist" aria-label="RijalMap sections">
+    <button id="tab-graph" class="tab" role="tab" aria-selected="true" aria-controls="view-graph">Hadith graph</button>
+    <button id="tab-narrators" class="tab" role="tab" aria-selected="false" aria-controls="view-narrators">Narrators</button>
+  </nav>
 </header>
 
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
 
-<div class="layout">
-  <aside id="side">
-    <section id="results-box" hidden>
-      <h2>Search results</h2>
-      <ul id="results" class="plain"></ul>
-    </section>
-    <section id="summary-box" hidden></section>
-    <section>
-      <h2>Legend</h2>
-      <ul id="legend" class="plain legend"></ul>
-      <p class="fine">Colours describe what the dataset records. They are not a ruling on any hadith or narrator.</p>
-    </section>
-  </aside>
+<!-- ============ Tab 1: hadith graph ============ -->
+<section id="view-graph" role="tabpanel" aria-labelledby="tab-graph">
+  <div class="controls">
+    <form id="number-form" class="row" autocomplete="off">
+      <label class="sr-only" for="source">Book</label>
+      <select id="source"></select>
+      <label class="sr-only" for="number">Hadith number</label>
+      <input id="number" inputmode="numeric" placeholder="Hadith no." size="8" required>
+      <button type="submit" class="primary">Show graph</button>
+    </form>
+    <form id="search-form" class="row search" autocomplete="off">
+      <label class="sr-only" for="q">Search the hadith text</label>
+      <input id="q" type="search" placeholder="Search the hadith text (English or Arabic)" minlength="3" required>
+      <button type="submit">Search</button>
+    </form>
+  </div>
 
-  <main>
-    <div id="cy" role="img" aria-label="Graph of the narrators of the selected hadith"></div>
-    <div id="empty" class="empty"><p>Choose a book and a hadith number,<br>or search the hadith text.</p></div>
-    <div id="detail" class="detail" hidden></div>
-  </main>
-</div>
+  <div class="layout">
+    <aside id="side">
+      <section id="results-box" hidden>
+        <h2>Search results</h2>
+        <ul id="results" class="plain"></ul>
+      </section>
+      <section id="summary-box" hidden></section>
+      <section>
+        <h2>Legend</h2>
+        <ul id="legend" class="plain legend"></ul>
+        <p class="fine">Colours describe what the dataset records. They are not a ruling on any hadith or narrator.</p>
+      </section>
+    </aside>
+
+    <main>
+      <div id="cy" role="img" aria-label="Graph of the narrators of the selected hadith"></div>
+      <div id="empty" class="empty"><p>Choose a book and a hadith number,<br>or search the hadith text.</p></div>
+      <div id="detail" class="detail" hidden></div>
+    </main>
+  </div>
+</section>
+
+<!-- ============ Tab 2: narrator search + student-teacher lookup ============ -->
+<section id="view-narrators" role="tabpanel" aria-labelledby="tab-narrators" hidden>
+  <div class="narrator-layout">
+    <aside class="narrator-side">
+      <section>
+        <h2>Find a narrator</h2>
+        <form id="narrator-form" class="row" autocomplete="off">
+          <label class="sr-only" for="narrator-q">Narrator name</label>
+          <input id="narrator-q" type="search" placeholder="Name, e.g. Abu Hurairah or أبو هريرة" minlength="2" required>
+          <button type="submit" class="primary">Search</button>
+        </form>
+        <p class="fine">Latin or Arabic. Every word you type must match, which helps with same-name narrators.</p>
+        <ul id="narrator-results" class="plain"></ul>
+      </section>
+
+      <section class="pair-box">
+        <h2>Student–teacher lookup</h2>
+        <p class="fine">Pick one teacher and one student. RijalMap checks whether the dictionary
+          records that link, whether the dates contradict it, and in how many chains the two
+          sit next to each other.</p>
+
+        <div class="picker" id="picker-teacher">
+          <label for="teacher-q">Teacher</label>
+          <input id="teacher-q" type="search" placeholder="Search the teacher's name" autocomplete="off">
+          <div class="picked" hidden></div>
+          <ul class="plain picker-results"></ul>
+        </div>
+
+        <div class="picker" id="picker-student">
+          <label for="student-q">Student</label>
+          <input id="student-q" type="search" placeholder="Search the student's name" autocomplete="off">
+          <div class="picked" hidden></div>
+          <ul class="plain picker-results"></ul>
+        </div>
+
+        <button id="pair-check" class="primary" disabled>Check this link</button>
+        <div id="pair-result"></div>
+      </section>
+    </aside>
+
+    <main class="profile-main">
+      <div id="profile-empty" class="empty profile-empty">
+        <p>Search for a narrator and open their profile.<br>
+        From there you can walk to each of their teachers and students.</p>
+      </div>
+      <article id="profile" hidden></article>
+    </main>
+  </div>
+</section>
 
 <script src="/static/vendor/cytoscape.min.js"></script>
 <script src="/static/app.js"></script>

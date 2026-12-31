@@ -64,5 +64,49 @@ def test_narrator_details(client):
     assert client.get("/api/narrator/777777").status_code == 404
 
 
+def test_narrator_search_by_name(client):
+    results = client.get("/api/narrators/search", params={"q": "Umar"}).json()["results"]
+    assert [r["narrator_id"] for r in results] == [3]
+    assert results[0]["teachers_total"] == 2 and results[0]["chain_appearances"] >= 1
+    # every word must match, and Arabic names are searchable too
+    assert [r["narrator_id"] for r in
+            client.get("/api/narrators/search", params={"q": "Abu Bakr"}).json()["results"]] == [2]
+    assert 3 in [r["narrator_id"] for r in
+                 client.get("/api/narrators/search", params={"q": "عمر"}).json()["results"]]
+    assert client.get("/api/narrators/search", params={"q": "zzzzqqqq"}).json()["results"] == []
+    assert client.get("/api/narrators/search", params={"q": "U"}).status_code == 422  # too short
+
+
+def test_narrator_profile_includes_chain_appearances(client):
+    body = client.get("/api/narrator/3").json()
+    assert body["entries"]["total"] >= 1
+    assert body["entries"]["items"][0]["source"] == "TEST Source"
+
+
+def test_narrator_relations_list_filter_and_paging(client):
+    body = client.get("/api/narrator/3/relations", params={"kind": "teachers"}).json()
+    assert body["total"] == 2 and len(body["items"]) == 2
+    filtered = client.get("/api/narrator/3/relations",
+                          params={"kind": "teachers", "q": "Bakr"}).json()
+    assert filtered["total"] == 1 and filtered["items"][0]["narrator_id"] == 2
+    page = client.get("/api/narrator/3/relations",
+                      params={"kind": "teachers", "limit": 1, "offset": 1}).json()
+    assert page["total"] == 2 and len(page["items"]) == 1
+    assert client.get("/api/narrator/3/relations", params={"kind": "cousins"}).status_code == 422
+    assert client.get("/api/narrator/777777/relations", params={"kind": "teachers"}).status_code == 404
+
+
+def test_student_teacher_lookup(client):
+    body = client.get("/api/relation", params={"teacher_id": 2, "student_id": 3}).json()
+    assert body["recorded"] is True and body["status"] == "recorded"
+    assert body["chains_together"] >= 1 and body["entries"]
+    reverse = client.get("/api/relation", params={"teacher_id": 3, "student_id": 2}).json()
+    assert reverse["recorded"] is False and reverse["reverse_recorded"] is True
+    assert client.get("/api/relation", params={"teacher_id": 3, "student_id": 3}).status_code == 400
+    assert client.get("/api/relation", params={"teacher_id": 3, "student_id": 777777}).status_code == 404
+
+
 def test_page_is_served(client):
-    assert "RijalMap" in client.get("/").text
+    page = client.get("/").text
+    assert "RijalMap" in page
+    assert "tab-narrators" in page and "Student–teacher lookup" in page

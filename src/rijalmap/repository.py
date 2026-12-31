@@ -90,16 +90,128 @@ class Repository:
     def is_recorded(self, teacher_id: int, student_id: int) -> bool:
         return (teacher_id, student_id) in self.recorded_pairs([teacher_id, student_id])
 
-    def get_relations(self, narrator_id: int, limit: int = 25) -> dict:
-        """A narrator's recorded teachers and students (names only), with the total count of each."""
-        out = {}
+    # ----- individual narrator search and student-teacher lookup -----
+
+    @staticmethod
+    def _like_pattern(token: str) -> str:
+        """A '%token%' LIKE pattern with the token's own % / _ / \\ escaped."""
+        escaped = token.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        return f"%{escaped}%"
+
+    def search_narrators(self, query: str, limit: int = 20) -> list[dict]:
+        """Find narrators by name (Latin or Arabic, every word must match).
+
+        Each result carries the dates/grade and teacher/student/chain counts, because
+        many narrators share a name and the counts are what tell them apart.
+        Names that START with the query rank first, then the most frequent in chains.
+        """
+        tokens = query.split()
+        if not tokens:
+            return []
+        conditions = " AND ".join(
+            f"lower(n.name) LIKE lower(:tok{i}) ESCAPE '\\'" for i in range(len(tokens)))
+        params = {f"tok{i}": self._like_pattern(t) for i, t in enumerate(tokens)}
+        params["prefix"] = self._like_pattern(query.strip())[1:]  # 'query%' without the leading %
+        params["lim"] = limit
+        sql = text(f"""
+            SELECT n.narrator_id, n.name, n.grade, n.birth_year_ah, n.death_year_ah,
+                   n.birth_text, n.death_text,
+                   (SELECT COUNT(*) FROM narrator_relations r WHERE r.student_id = n.narrator_id)
+                       AS teachers_total,
+                   (SELECT COUNT(*) FROM narrator_relations r WHERE r.teacher_id = n.narrator_id)
+                       AS students_total,
+                   (SELECT COUNT(*) FROM chain_members c WHERE c.narrator_id = n.narrator_id)
+                       AS chain_appearances
+            FROM narrators n
+            WHERE {conditions}
+            ORDER BY CASE WHEN lower(n.name) LIKE lower(:prefix) ESCAPE '\\' THEN 0 ELSE 1 END,
+                     chain_appearances DESC, length(n.name), n.name
+            LIMIT :lim""")
         with self.engine.connect() as conn:
-            for key, other, own in (("teachers", "teacher_id", "student_id"), ("students", "student_id", "teacher_id")):
-                total = conn.execute(text(f"SELECT COUNT(*) FROM narrator_relations WHERE {own} = :id"),
-                                     {"id": narrator_id}).scalar()
-                rows = conn.execute(text(f"""SELECT n.narrator_id, n.name FROM narrator_relations r
-                                             JOIN narrators n ON n.narrator_id = r.{other}
-                                             WHERE r.{own} = :id ORDER BY n.name LIMIT :lim"""),
-                                    {"id": narrator_id, "lim": limit}).mappings()
-                out[key] = {"total": total, "items": [dict(r) for r in rows]}
-        return out
+            return [dict(r) for r in conn.execute(sql, params).mappings()]
+
+    def get_relations(self, narrator_id: int, limit: int = 25, offset: int = 0,
+                      query: str | None = None) -> dict:
+        """A narrator's recorded teachers and students, with the total count of each.
+
+        `query` filters both lists by name; `total` is then the matching count.
+        """
+        return {kind: self.get_relation_list(narrator_id, kind, limit, offset, query)
+                for kind in ("teachers", "students")}
+
+    def get_relation_list(self, narrator_id: int, kind: str, limit: int = 25, offset: int = 0,
+                          query: str | None = None) -> dict:
+        """One side of a narrator's relations: kind is 'teachers' or 'students'."""
+        if kind not in ("teachers", "students"):
+            raise ValueError(f"kind must be 'teachers' or 'students', not {kind!r}")
+        other, own = (("teacher_id", "student_id") if kind == "teachers"
+                      else ("student_id", "teacher_id"))
+        where = f"r.{own} = :id"
+        params: dict = {"id": narrator_id, "lim": limit, "off": offset}
+        if query and query.strip():
+            where += " AND lower(n.name) LIKE lower(:q) ESCAPE '\\'"
+            params["q"] = self._like_pattern(query.strip())
+        with self.engine.connect() as conn:
+            total = conn.execute(text(f"""SELECT COUNT(*) FROM narrator_relations r
+                                          JOIN narrators n ON n.narrator_id = r.{other}
+                                          WHERE {where}"""), params).scalar()
+            rows = conn.execute(text(f"""SELECT n.narrator_id, n.name, n.grade,
+                                                n.birth_year_ah, n.death_year_ah,
+                                                n.birth_text, n.death_text
+                                         FROM narrator_relations r
+                                         JOIN narrators n ON n.narrator_id = r.{other}
+                                         WHERE {where} ORDER BY n.name LIMIT :lim OFFSET :off"""),
+                                params).mappings()
+            return {"total": total, "limit": limit, "offset": offset,
+                    "items": [dict(r) for r in rows]}
+
+    def narrator_entries(self, narrator_id: int, limit: int = 10, offset: int = 0) -> dict:
+        """Hadith entries whose chain contains this narrator (a sample, newest data first by entry)."""
+        with self.engine.connect() as conn:
+            total = conn.execute(text("SELECT COUNT(*) FROM chain_members WHERE narrator_id = :id"),
+                                 {"id": narrator_id}).scalar()
+            rows = conn.execute(text("""
+                SELECT e.entry_id, e.source, e.hadith_no, c.position,
+                       substr(coalesce(e.text_en, ''), 1, 200) AS snippet
+                FROM chain_members c
+                JOIN hadith_entries e ON e.entry_id = c.entry_id
+                WHERE c.narrator_id = :id
+                ORDER BY e.entry_id, c.position
+                LIMIT :lim OFFSET :off"""),
+                {"id": narrator_id, "lim": limit, "off": offset}).mappings()
+            return {"total": total, "limit": limit, "offset": offset,
+                    "items": [dict(r) for r in rows]}
+
+    def relation_evidence(self, teacher_id: int, student_id: int, limit: int = 10) -> dict:
+        """What the data records about ONE teacher -> student pair.
+
+        `recorded` / `reverse_recorded`: the dictionary lists the pair (either direction).
+        `chains_together`: chains where the two sit next to each other in that order,
+        with a sample of those entries. Absence of a record is not proof against the link.
+        """
+        with self.engine.connect() as conn:
+            recorded = conn.execute(text("""SELECT COUNT(*) FROM narrator_relations
+                                            WHERE teacher_id = :t AND student_id = :s"""),
+                                    {"t": teacher_id, "s": student_id}).scalar() > 0
+            reverse = conn.execute(text("""SELECT COUNT(*) FROM narrator_relations
+                                           WHERE teacher_id = :s AND student_id = :t"""),
+                                   {"t": teacher_id, "s": student_id}).scalar() > 0
+            # stored order is nearest-collector first, so the teacher sits one position
+            # AFTER the student in chain_members.
+            together = conn.execute(text("""
+                SELECT COUNT(DISTINCT s.entry_id)
+                FROM chain_members s
+                JOIN chain_members t ON t.entry_id = s.entry_id AND t.position = s.position + 1
+                WHERE s.narrator_id = :s AND t.narrator_id = :t"""),
+                {"t": teacher_id, "s": student_id}).scalar()
+            rows = conn.execute(text("""
+                SELECT DISTINCT e.entry_id, e.source, e.hadith_no
+                FROM chain_members s
+                JOIN chain_members t ON t.entry_id = s.entry_id AND t.position = s.position + 1
+                JOIN hadith_entries e ON e.entry_id = s.entry_id
+                WHERE s.narrator_id = :s AND t.narrator_id = :t
+                ORDER BY e.entry_id
+                LIMIT :lim"""),
+                {"t": teacher_id, "s": student_id, "lim": limit}).mappings()
+            return {"recorded": recorded, "reverse_recorded": reverse,
+                    "chains_together": together, "entries": [dict(r) for r in rows]}

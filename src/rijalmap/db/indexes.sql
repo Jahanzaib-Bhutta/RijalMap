@@ -7,4 +7,6 @@ CREATE INDEX idx_relations_student  ON narrator_relations (student_id);
 -- Full-text search over the English text and the Arabic text (repository.search_text uses the same expressions).
 CREATE INDEX idx_entries_text_en ON hadith_entries USING GIN (to_tsvector('english', coalesce(text_en, '')));
 CREATE INDEX idx_entries_text_ar ON hadith_entries USING GIN (to_tsvector('simple', coalesce(text_ar, '')));
+-- Individual narrator search by name (prefix matches; substring search scans ~24k rows, which is fine).
+CREATE INDEX idx_narrators_name_lower ON narrators (lower(name) text_pattern_ops);
 ANALYZE;
