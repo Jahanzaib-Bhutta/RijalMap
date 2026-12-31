@@ -316,12 +316,14 @@
       list,
       el("p", { class: "fine", id: `rel-${kind}-note` }),
       more);
-    fillRelationList(kind, n.relations[kind].items, false);
+    // Fill via the element itself: the section is not in the document yet, so a
+    // document lookup by id would find nothing and the first page would vanish.
+    fillRelationList(kind, n.relations[kind].items, false, list);
     return section;
   }
 
-  function fillRelationList(kind, items, append) {
-    const list = $(`rel-${kind}`);
+  function fillRelationList(kind, items, append, listEl = null) {
+    const list = listEl || $(`rel-${kind}`);
     if (!list) return;
     if (!append) list.replaceChildren();
     if (!items.length && !append) {
@@ -338,9 +340,10 @@
           checkPair();
         } })));
     const st = relState[kind];
-    const note = $(`rel-${kind}-note`);
+    const section = list.parentElement;
+    const note = section ? section.querySelector(`#rel-${kind}-note`) : null;
     if (note) note.textContent = st.total > st.shown ? `Showing ${st.shown} of ${st.total}.` : "";
-    const moreBtn = list.parentElement.querySelector("button.link:last-child");
+    const moreBtn = section ? section.querySelector("button.link:last-child") : null;
     if (moreBtn) moreBtn.hidden = st.shown >= st.total;
   }
 
