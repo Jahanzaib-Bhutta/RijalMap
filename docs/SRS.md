@@ -7,7 +7,7 @@
 | Document version | 1.0 |
 | Date | 1 January 2027 |
 | Prepared by | Muhammad Jahanzaib Bhutta |
-| Course / supervisor | _to be filled in_ |
+| Course / supervisor | Kashia Riaz |
 | Repository | https://github.com/Jahanzaib-Bhutta/RijalMap |
 | System version covered | 0.2 (hadith graph + Narrators tab) |
 
