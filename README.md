@@ -3,6 +3,19 @@
 Pick a hadith book and number (or search the hadith text) and see every narrator of that hadith as a teacher -> student graph.
 Each link is coloured by what the dataset records. This is a checking aid, not a ruling on narrators or hadith.
 
+The page has two tabs (top nav bar):
+
+- **Hadith graph** — book + number lookup, hadith text search, and the coloured isnad graph.
+  Clicking a narrator in the graph opens their teachers/students, with a link to the full profile.
+- **Narrators** — individual narrator search by name (Latin or Arabic), a full profile for each
+  narrator (dates, dictionary label, complete teacher and student lists you can filter and walk
+  through, and the chains they appear in), and a **student–teacher lookup**: pick one teacher and
+  one student and RijalMap reports whether the dictionary records that link, whether the dates
+  contradict it, whether the reverse link is recorded, and in how many chains the two sit next
+  to each other.
+
+The full requirements are in [docs/SRS.md](docs/SRS.md).
+
 | Colour       | Meaning                                                         |
 | ------------ | --------------------------------------------------------------- |
 | green solid  | recorded in the dictionary, no firm date contradiction          |
@@ -29,6 +42,19 @@ python -m uvicorn rijalmap.api:app --reload
 Open http://127.0.0.1:8000
 
 Command line version: `python -m rijalmap.cli "Sahih al-Bukhari" 1`
+
+## API
+
+| Endpoint | What it returns |
+| --- | --- |
+| `GET /api/sources` | books in the database |
+| `GET /api/graph/{source}/{hadith_no}` | merged graph for a book + number |
+| `GET /api/graph/entry/{entry_id}` | graph for one dataset row |
+| `GET /api/search?q=...` | hadith text search (English/Arabic) |
+| `GET /api/narrators/search?q=...` | narrator search by name, with dates and teacher/student/chain counts |
+| `GET /api/narrator/{id}` | one narrator: entry, teachers, students, chain appearances |
+| `GET /api/narrator/{id}/relations?kind=teachers\|students&q=...&limit=...&offset=...` | full teacher/student list, filterable and paged |
+| `GET /api/relation?teacher_id=...&student_id=...` | student–teacher lookup for one pair |
 
 ## Diagnostics
 
